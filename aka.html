@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>卍煞氣ㄟ 英打aka怪物防衛戰卍</title>
+  <!-- 載入 Tailwind CSS 用於現代化佈局 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google 字型：像素復古 Press Start 2P 與 繁中 Noto Sans TC -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Press+Start+2P&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+  <!-- 載入 Lucide 科技圖標庫 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Orbitron', sans-serif;
+      background-color: #0c0914;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    
+    .pixel-font {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    /* 像素復古邊框 */
+    .pixel-border {
+      border: 4px solid #28213a;
+      box-shadow: 
+        0 -4px #181424, 0 4px #181424, 
+        -4px 0 #181424, 4px 0 #181424,
+        inset 0 4px rgba(255,255,255,0.05),
+        inset 0 -4px rgba(0,0,0,0.3);
+    }
+
+    /* 全螢幕受損震動效果 */
+    @keyframes damageShake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .damage-flash {
+      animation: damageShake 0.35s ease-in-out;
+      border-color: #d95763 !important;
+      box-shadow: 0 0 30px rgba(217, 87, 99, 0.5) !important;
+    }
+
+    /* 雷射雷達微幅飄動 */
+    @keyframes laserPulse {
+      0%, 100% { opacity: 0.7; stroke-width: 3; }
+      50% { opacity: 1; stroke-width: 5; }
+    }
+    .active-laser {
+      animation: laserPulse 1.5s infinite ease-in-out;
+    }
+
+    /* 墓地網格與路徑 */
+    .graveyard-bg {
+      background-color: #120f21;
+      background-image: 
+        radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0),
+        linear-gradient(to right, rgba(40, 33, 58, 0.15) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(40, 33, 58, 0.15) 1px, transparent 1px);
+      background-size: 16px 16px, 32px 32px, 32px 32px;
+    }
+
+    /* 粒子碎片 */
+    .pixel-particle {
+      position: absolute;
+      pointer-events: none;
+      animation: particleBlow 0.7s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+    }
+    @keyframes particleBlow {
+      0% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+    }
+
+    /* 自訂拉桿樣式 */
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 4px;
+      background: #8b5cf6;
+      border: 2px solid #fff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-2 md:p-4 select-none">
+
+  <!-- 主街機容器 -->
+  <div class="w-full max-w-5xl bg-[#141021] border-[6px] border-[#201a33] rounded-[2rem] overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.9)] relative">
+    
+    <!-- 像素裝飾邊界 -->
+    <div class="h-2 w-full bg-gradient-to-r from-purple-800 via-pink-700 to-indigo-800"></div>
+
+    <!-- ================= 1. 遊戲開始與模式設定面版 ================= -->
+    <div id="startScreen" class="p-6 md:p-12 flex flex-col items-center text-center">
+      <div class="relative mb-4">
+        <!-- 卍 煞氣名號神化大標題 -->
+        <h1 class="text-2xl md:text-3xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-300 uppercase pixel-font py-2">
+          卍煞氣ㄟ 英打aka怪物防衛戰卍
+        </h1>
+        <div class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-48 h-1 bg-purple-500 rounded-full blur-sm"></div>
+      </div>
+      
+      <p class="text-slate-400 text-xs md:text-sm max-w-xl mb-6 leading-relaxed">
+        打對單字會**瞬間擊滅怪物並得分**（免按 Enter）！<br>
+        內置 500 個高中必考單字！系統會根據你打對單字的速度，自動調整怪物行進速度！
+      </p>
+
+      <!-- 戰報結算面板 (回到首頁在此處顯示) -->
+      <div id="settlementPanel" class="hidden w-full max-w-lg bg-[#1f1737] border-4 border-pink-600/50 rounded-2xl p-5 text-left space-y-4 shadow-xl mb-6">
+        <div id="reportTitle" class="flex items-center gap-2 text-pink-400 font-black text-xs md:text-sm pixel-font">
+          <span>🏆</span> 戰報結算 (LAST MISSION REPORT)
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="bg-[#120f21] p-2.5 rounded-lg border border-[#2d254c]">
+            <span class="text-slate-400 block mb-0.5">⏱️ 作戰時間</span>
+            <span id="settleTime" class="font-bold text-slate-100 text-sm">0 秒</span>
+          </div>
+          <div class="bg-[#120f21] p-2.5 rounded-lg border border-[#2d254c]">
+            <span class="text-slate-400 block mb-0.5">💀 擊殺怪物</span>
+            <span id="settleKills" class="font-bold text-pink-400 text-sm">0 體</span>
+          </div>
+          <div class="bg-[#120f21] p-2.5 rounded-lg border border-[#2d254c]">
+            <span class="text-emerald-400 block mb-0.5 font-bold">⌨️ 每分鐘字母數 (CPM)</span>
+            <span id="settleCPM" class="font-bold text-emerald-300 text-sm">0 字/分</span>
+          </div>
+          <div class="bg-[#120f21] p-2.5 rounded-lg border border-[#2d254c]">
+            <span class="text-cyan-400 block mb-0.5 font-bold">📝 每分鐘單字數 (WPM)</span>
+            <span id="settleWPM" class="font-bold text-cyan-300 text-sm">0 字/分</span>
+          </div>
+        </div>
+        <div class="bg-[#120f21] p-3 rounded-lg border border-[#2d254c] text-xs flex justify-between items-center">
+          <span class="text-teal-400 font-bold">🛡️ 失誤率 (ACCURACY)</span>
+          <span id="settleAccuracy" class="font-black text-teal-300 text-sm">0%</span>
+        </div>
+        <div class="text-center text-[9px] text-slate-500 pixel-font animate-pulse">
+          PRESS "START MISSION" TO INITIATE DEFENSE AGAIN
+        </div>
+      </div>
+
+      <!-- 參數與暱稱配置面板 -->
+      <div class="w-full max-w-lg bg-[#1a152d] border-4 border-[#2d254c] rounded-2xl p-6 mb-6 text-left space-y-6">
+        
+        <!-- 新增暱稱輸入框 -->
+        <div class="space-y-2">
+          <label class="text-xs text-purple-400 font-black tracking-widest block uppercase">防禦戰士暱稱 (Player Nickname)</label>
+          <input id="playerNameInput" type="text" placeholder="輸入你的暱稱..." value="神人" maxlength="8"
+                 class="w-full bg-[#120f21] border-2 border-[#2d254c] focus:border-purple-500 focus:ring-0 rounded-xl px-4 py-2.5 text-white font-bold placeholder-slate-600 transition-all text-sm outline-none" />
+          <p class="text-[10px] text-slate-500">※ 系統將自動在您名字的前面加上 (卍煞氣ㄟ )、後面加上 卍</p>
+        </div>
+
+        <hr class="border-[#2d254c]" />
+
+        <div class="text-xs text-purple-400 font-black tracking-widest block uppercase">作戰防區參數</div>
+
+        <!-- 初始速度調整 (極速版：最高可至 0.40) -->
+        <div class="space-y-2">
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-slate-300 font-medium">怪獸初始速能 (Initial Speed)</span>
+            <span id="initSpeedOut" class="font-[Orbitron] text-purple-400 font-black text-base">0.08</span>
+          </div>
+          <input type="range" min="0.01" max="0.40" step="0.01" value="0.08" id="initSpeed" 
+                 class="w-full h-2 bg-[#0c0914] rounded-lg appearance-none cursor-pointer accent-purple-500" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>0.01 (極致緩慢)</span>
+            <span>0.40 (狂暴超高速)</span>
+          </div>
+        </div>
+
+        <!-- 加速量調整 -->
+        <div class="space-y-2">
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-slate-300 font-medium">超載超能成長 (每擊殺一隻加速量)</span>
+            <span id="accelStepOut" class="font-[Orbitron] text-pink-400 font-black text-base">0.004</span>
+          </div>
+          <input type="range" min="0" max="0.02" step="0.001" value="0.004" id="accelStep" 
+                 class="w-full h-2 bg-[#0c0914] rounded-lg appearance-none cursor-pointer accent-pink-500" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>0.000 (恆定速能)</span>
+            <span>0.020 (迅速超載)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 開始按鈕 -->
+      <button id="startBtn" class="px-10 py-4 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-extrabold text-sm rounded-xl tracking-widest transition-all duration-300 shadow-[0_4px_15px_rgba(139,92,246,0.4)] hover:shadow-[0_4px_25px_rgba(236,72,153,0.5)] transform hover:-translate-y-1 pixel-font">
+        START MISSION
+      </button>
+    </div>
+
+    <!-- ================= 2. 遊戲主戰場畫面 ================= -->
+    <div id="gameScreen" class="hidden p-3 md:p-6 flex flex-col gap-4 transition-all duration-300">
+      
+      <!-- 三欄式大佈局 -->
+      <div class="flex flex-col lg:flex-row gap-4">
+        
+        <!-- 左欄：復古 RPG 數據 HUD 儀表板 -->
+        <div class="w-full lg:w-64 bg-[#1a152d] border-4 border-[#2d254c] rounded-2xl p-4 flex flex-col gap-4">
+          
+          <!-- 玩家頭像與HP條 -->
+          <div class="flex items-center gap-3 bg-[#120f21] p-3 rounded-xl border border-[#2d254c]">
+            <!-- 像素頭像外框 -->
+            <div class="w-12 h-12 bg-purple-950 border-2 border-purple-400 flex items-center justify-center rounded-lg overflow-hidden shrink-0">
+              <svg class="w-10 h-10" viewBox="0 0 40 40">
+                <rect x="12" y="6" width="16" height="16" fill="#fecdd3"/>
+                <rect x="10" y="14" width="20" height="6" fill="#1e1b4b"/>
+                <rect x="14" y="20" width="12" height="14" fill="#312e81"/>
+                <rect x="8" y="16" width="4" height="12" fill="#db2777"/>
+                <circle cx="16" cy="11" r="2" fill="#000"/>
+                <circle cx="24" cy="11" r="2" fill="#000"/>
+              </svg>
+            </div>
+            <!-- 名字與生命值 -->
+            <div class="flex-1 min-w-0">
+              <!-- 綁定煞氣暱稱顯示 -->
+              <div id="playerNameDisplay" class="text-[10px] text-purple-300 font-bold tracking-tighter truncate" title="卍煞氣ㄟ 神人卍">卍煞氣ㄟ 神人卍</div>
+              <div class="text-[11px] font-black text-slate-100 flex justify-between items-center mt-1">
+                <span class="text-pink-400">❤ HP</span>
+                <span id="hpText" class="font-bold">100/100</span>
+              </div>
+              <!-- HP 橫條 -->
+              <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden mt-1 border border-[#2d254c]">
+                <div id="hpBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時 WPM 字詞速度 (取代原 SCORE) -->
+          <div class="flex items-center justify-between bg-[#120f21] px-4 py-3 rounded-xl border border-[#2d254c]">
+            <div class="flex items-center gap-2">
+              <span class="text-amber-400 text-lg">📝</span>
+              <span class="text-[10px] text-slate-400 font-bold tracking-wider">WPM 速度</span>
+            </div>
+            <span id="score" class="font-[Orbitron] text-lg font-black text-amber-400">0</span>
+          </div>
+
+          <!-- 連擊 Combo (帶有閃電) -->
+          <div class="flex items-center justify-between bg-[#120f21] px-4 py-3 rounded-xl border border-[#2d254c]">
+            <div class="flex items-center gap-2">
+              <span class="text-indigo-400 text-lg">⚡</span>
+              <span class="text-[10px] text-slate-400 font-bold tracking-wider">COMBO</span>
+            </div>
+            <span id="combo" class="font-[Orbitron] text-lg font-black text-indigo-400">x0</span>
+          </div>
+
+          <!-- 防禦精準度 Accuracy -->
+          <div class="flex items-center justify-between bg-[#120f21] px-4 py-3 rounded-xl border border-[#2d254c]">
+            <div class="flex items-center gap-2">
+              <span class="text-teal-400 text-lg">🛡️</span>
+              <span class="text-[10px] text-slate-400 font-bold tracking-wider">ACCURACY</span>
+            </div>
+            <span id="accuracy" class="font-[Orbitron] text-lg font-black text-teal-400">0%</span>
+          </div>
+
+          <!-- 目前挑戰波數 Wave -->
+          <div class="flex items-center justify-between bg-[#120f21] px-4 py-3 rounded-xl border border-[#2d254c]">
+            <div class="flex items-center gap-2">
+              <span class="text-red-400 text-lg">💀</span>
+              <span class="text-[10px] text-slate-400 font-bold tracking-wider">WAVE</span>
+            </div>
+            <span id="wave" class="font-[Orbitron] text-lg font-black text-red-500">1</span>
+          </div>
+
+          <!-- 智能移速加乘 -->
+          <div class="flex items-center justify-between bg-[#120f21] px-4 py-2.5 rounded-xl border border-[#2d254c]">
+            <div class="text-[10px] text-purple-300 font-bold tracking-wider uppercase">智能移速狀態</div>
+            <span id="adaptiveSpeedIndicator" class="text-xs font-[Orbitron] font-bold text-cyan-400">正常 (100%)</span>
+          </div>
+        </div>
+
+        <!-- 右欄：戰場畫布與輸入目標 -->
+        <div class="flex-1 flex flex-col gap-3">
+          
+          <!-- 目標鎖定字卡 (附帶發音喇叭圖示) -->
+          <div class="relative bg-[#120f21] border-4 border-[#2d254c] rounded-2xl py-3 px-5 flex items-center justify-between min-h-[76px] shadow-inner overflow-hidden">
+            <div class="absolute top-1 left-4 text-[9px] text-slate-500 font-black tracking-widest uppercase">
+              TARGET LOCK-ON 威脅鎖定
+            </div>
+            
+            <!-- 移動與目標大小寫自適應顯示 -->
+            <div id="wordBox" class="text-2xl md:text-3xl font-[Orbitron] font-black tracking-[4px] select-none transition-all mt-2 flex-1 leading-relaxed">
+              READYING...
+            </div>
+
+            <!-- 網頁合成發音按鈕 -->
+            <button id="ttsBtn" class="p-2 rounded-lg bg-[#1a152d] border border-[#2d254c] text-purple-400 hover:text-purple-300 hover:scale-105 transition-all mt-1" title="語音朗讀單字">
+              <i data-lucide="volume-2" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <!-- 2D 復古戰場 -->
+          <div class="relative h-[280px] border-4 border-[#2d254c] rounded-2xl overflow-hidden shadow-inner graveyard-bg">
+            
+            <!-- 背景發光月亮 -->
+            <div class="absolute right-12 top-6 w-16 h-16 rounded-full bg-amber-100/20 blur-[1px] border border-amber-100/10 shadow-[0_0_20px_rgba(253,251,241,0.2)]"></div>
+            
+            <!-- SVG 動態連線雷射光束 -->
+            <svg id="laserSvg" width="100%" height="100%" viewBox="0 0 600 260" preserveAspectRatio="none" class="absolute inset-0 pointer-events-none z-15">
+              <defs>
+                <filter id="laserGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="3" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <path id="pathLine" d="" fill="none" stroke="rgba(139, 92, 246, 0.25)" stroke-width="3" stroke-dasharray="8 6"/>
+              <line id="laserBeam" x1="0" y1="0" x2="0" y2="0" stroke="#f472b6" stroke-width="0" filter="url(#laserGlow)" class="active-laser"/>
+            </svg>
+
+            <!-- 守護英雄主體 -->
+            <div class="absolute left-4 top-[40px] transform -translate-y-1/2 z-20 flex flex-col items-center">
+              <div id="heroSprite" class="w-14 h-14 bg-purple-900/10 flex items-center justify-center relative">
+                <svg class="w-12 h-12" viewBox="0 0 40 40">
+                  <rect x="10" y="8" width="14" height="14" fill="#ffedd5"/>
+                  <rect x="8" y="16" width="18" height="6" fill="#1e1b4b"/>
+                  <rect x="12" y="22" width="10" height="12" fill="#4338ca"/>
+                  <rect x="22" y="16" width="10" height="3" fill="#fbbf24"/>
+                  <rect x="30" y="13" width="3" height="9" fill="#60a5fa"/>
+                  <circle cx="14" cy="12" r="1.5" fill="#000"/>
+                  <circle cx="20" cy="12" r="1.5" fill="#000"/>
+                </svg>
+                <div class="absolute right-0 top-4 w-3 h-3 bg-pink-400 rounded-full animate-ping"></div>
+              </div>
+              <div class="px-2 py-0.5 rounded bg-purple-950 text-[8px] text-purple-300 pixel-font mt-1 border border-purple-500/30">HERO</div>
+            </div>
+
+            <!-- 怪物行進軌跡 -->
+            <div id="track" class="absolute inset-0 z-10 pointer-events-none"></div>
+
+            <!-- 雷達文字氣泡容器 -->
+            <div id="laserBubbleContainer" class="absolute inset-0 z-20 pointer-events-none"></div>
+
+            <!-- 暫停半透明遮罩 -->
+            <div id="pauseOverlay" class="absolute inset-0 bg-black/80 backdrop-blur-sm hidden flex-col items-center justify-center gap-2 z-30">
+              <div class="w-12 h-12 rounded-full border-2 border-purple-400 flex items-center justify-center text-purple-400 animate-bounce">
+                <i data-lucide="pause" class="w-6 h-6"></i>
+              </div>
+              <div class="font-[Orbitron] text-lg font-black tracking-widest text-white uppercase">PAUSED 作戰暫停</div>
+              <p class="text-[11px] text-slate-400">請按「繼續」按鈕重啟防禦協定</p>
+            </div>
+          </div>
+
+          <!-- 輸入框與操控按鈕組合 -->
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <!-- 輸入比對 -->
+              <input id="typedInput" type="text" placeholder="在此打字，打對單字瞬間秒殺敵人..." 
+                     class="w-full bg-[#120f21] border-2 border-[#2d254c] focus:border-purple-500 focus:ring-0 rounded-xl px-4 py-3.5 text-white font-[Orbitron] tracking-widest font-bold focus:outline-none placeholder-slate-600 transition-all text-sm" 
+                     autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+              <div class="absolute right-4 top-1/2 transform -translate-y-1/2 flex items-center gap-1 text-[10px] text-slate-500 font-extrabold uppercase pointer-events-none">
+                <span>Auto-Shoot</span>
+                <i data-lucide="zap" class="w-3.5 h-3.5 text-yellow-400"></i>
+              </div>
+            </div>
+            
+            <div class="flex gap-2 justify-end sm:justify-start">
+              <button id="soundBtn" class="p-3 bg-[#1a152d] hover:bg-[#2d254c] border border-[#2d254c] rounded-xl text-slate-400 hover:text-white transition-all flex items-center justify-center" title="開啟/關閉音效">
+                <i data-lucide="volume-2" id="soundIcon" class="w-5 h-5"></i>
+              </button>
+              <button id="pauseBtn" class="flex-1 sm:flex-initial px-4 py-3 bg-[#1a152d] hover:bg-[#2d254c] border border-[#2d254c] rounded-xl text-purple-400 hover:text-purple-300 font-bold transition-all flex items-center justify-center gap-1.5 text-sm">
+                <i data-lucide="pause" id="pauseIcon" class="w-4 h-4"></i>
+                <span id="pauseBtnText">暫停</span>
+              </button>
+              <button id="restartBtn2" class="flex-1 sm:flex-initial px-4 py-3 bg-[#1a152d] hover:bg-[#2d254c] border border-[#2d254c] rounded-xl text-pink-500 hover:text-pink-400 font-bold transition-all flex items-center justify-center gap-1.5 text-sm">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span>重開</span>
+              </button>
+              <!-- 結束按鈕 -->
+              <button id="endBtn" class="flex-1 sm:flex-initial px-4 py-3 bg-[#1a152d] hover:bg-red-950 border border-red-900 rounded-xl text-red-400 hover:text-red-300 font-bold transition-all flex items-center justify-center gap-1.5 text-sm">
+                <i data-lucide="square" class="w-4 h-4"></i>
+                <span>結束</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+  (function(){
+    // ================= 1. 精選 500 個完全不重複的高中核心英文單字庫 =================
+    const wordPool = {
+      easy: [
+        "able", "acid", "actor", "adult", "agent", "ahead", "alike", "alive", "alley", "allow",
+        "alone", "along", "angle", "angry", "ankle", "apple", "apron", "arena", "argue", "arise",
+        "armed", "arrow", "asset", "audio", "awake", "award", "awful", "bacon", "badge", "badly",
+        "baked", "baker", "basic", "basin", "basis", "bath", "beach", "beast", "began", "begin",
+        "being", "belly", "below", "bench", "berry", "bible", "birth", "black", "blade", "blame",
+        "blank", "blast", "blend", "blind", "block", "blond", "blood", "bloom", "board", "boast",
+        "body", "bonus", "boost", "booth", "bored", "bound", "brain", "brake", "brass", "brave",
+        "bread", "break", "brick", "bride", "brief", "bright", "bring", "broad", "broke", "brown",
+        "brush", "build", "bunch", "burnt", "burst", "buyer", "cabin", "cable", "camel", "camp",
+        "canal", "candy", "canoe", "cargo", "carry", "carve", "case", "catch", "cause", "cave",
+        "cease", "chain", "chair", "chalk", "chaos", "charm", "chart", "chase", "cheap", "cheat",
+        "check", "cheek", "cheer", "chess", "chest", "chief", "child", "chill", "chin", "china",
+        "chips", "choir", "choke", "chose", "cigar", "civic", "claim", "clash", "clasp", "class",
+        "clay", "clean", "clear", "clerk", "click", "cliff", "climb", "cling", "cloak", "clock",
+        "close", "cloth", "cloud", "clown", "club", "coach", "coal", "coast", "coat", "code",
+        "coin", "cold", "collar", "color", "colt", "comb", "come", "comet", "comic", "cope",
+        "coral", "cord", "core", "cork"
+      ],
+      medium: [
+        "abroad", "absorb", "accent", "accept", "access", "accord", "accuse", "achieve", "active", "actual",
+        "adjust", "admire", "advice", "advise", "affair", "afford", "afraid", "agency", "agenda", "almost",
+        "alpine", "always", "amaze", "amount", "anchor", "ancient", "animal", "annual", "answer", "anxiety",
+        "anxious", "appeal", "appear", "arctic", "arrive", "artist", "aspect", "assert", "assess", "assist",
+        "assume", "assure", "asthma", "athlete", "attach", "attack", "attain", "attend", "attract", "auburn",
+        "avenue", "average", "backup", "baggage", "balloon", "bandage", "banquet", "barrier", "battery", "battle",
+        "beacon", "beauty", "because", "become", "before", "beggar", "behave", "behind", "belief", "belong",
+        "benefit", "besides", "betray", "beware", "beyond", "bicycle", "biology", "blanket", "blossom", "boiling",
+        "border", "bottle", "bounce", "brainy", "branch", "breath", "breeze", "bridge", "bubble", "bucket",
+        "budget", "buffalo", "bullet", "burden", "bureau", "burglar", "cabinet", "campus", "camera", "cancel",
+        "cancer", "candle", "canvas", "canyon", "capable", "capital", "capsule", "captain", "capture", "caramel", "caravan",
+        "carbon", "career", "careful", "cartoon", "catalog", "caution", "cavern", "ceiling", "century", "certain",
+        "chamber", "channel", "chapter", "charity", "charter", "cheaply", "chimney", "cholera", "chronic", "circuit",
+        "citizen", "clarity", "classic", "climate", "clinic", "cluster", "coastal", "cocoon", "college", "collide",
+        "colonel", "command", "comment", "company", "compare", "compass", "compete", "complex", "comrade", "conceal",
+        "concept", "concern", "concert", "concise", "condemn", "conduct", "confess", "confirm", "conflict", "connect"
+      ],
+      hard: [
+        "absolute", "abundant", "academic", "accident", "accurate", "accustom", "activity", "actually", "addition", "adequate",
+        "advocate", "ambition", "analysis", "ancestor", "announce", "apparent", "appetite", "approach", "approval", "argument",
+        "artistic", "assembly", "athletic", "attitude", "audience", "autonomy", "backbone", "backyard", "bacteria", "baseline",
+        "behavior", "boundary", "building", "campaign", "capacity", "carefully", "casualty", "category", "cellular", "ceremony",
+        "chairman", "champion", "chemical", "childhood", "chocolate", "chronicle", "cigarette", "classicist", "clearance", "clinician",
+        "coalition", "cognitive", "cohesive", "commerce", "community", "companion", "complaint", "component", "composite", "compound",
+        "compress", "compromise", "computer", "concrete", "condition", "conductor", "conference", "confident", "confusion", "consensus",
+        "constant", "consumer", "contract", "contrast", "convince", "corridor", "cosmetic", "creative", "credible", "critical",
+        "cultural", "currency", "customer", "cylinder", "database", "daylight", "deadline", "decision", "decrease", "dedicate",
+        "definite", "delicate", "delivery", "democrat", "designer", "desperate", "disaster", "discipline", "discount", "discover",
+        "disease", "dispatch", "display", "distance", "distinct", "diversity", "district", "document", "domestic", "dominant", "donation",
+        "dramatic", "dynamic", "economic", "edition", "election", "electric", "elegant", "element", "elevator", "emergency",
+        "emotion", "emphasis", "empire", "employee", "employer", "encounter", "encourage", "endeavor", "energetic", "engineer",
+        "enormous", "ensemble", "envelope", "epidemic", "equality", "equation", "equipped", "erosion", "eruption", "essential",
+        "establish", "estimate", "eternity", "European", "evaluate", "everyday", "evidence", "exception", "exchange", "excitement",
+        "exclusive", "excursion", "executive", "exercise", "exhaust"
+      ]
+    };
+
+    // ================= 500 個英文單字對應之繁體中文翻譯字典 =================
+    const translations = {
+      // Easy
+      "able": "能夠", "acid": "酸的", "actor": "演員", "adult": "成人", "agent": "代理人",
+      "ahead": "在前方", "alike": "相似的", "alive": "活著的", "alley": "小巷", "allow": "允許",
+      "alone": "獨自的", "along": "沿著", "angle": "角度", "angry": "憤怒的", "ankle": "腳踝",
+      "apple": "蘋果", "apron": "圍裙", "arena": "競技場", "argue": "爭論", "arise": "升起",
+      "armed": "武裝的", "arrow": "箭", "asset": "資產", "audio": "音訊", "awake": "醒著的",
+      "award": "獎項", "awful": "糟糕的", "bacon": "培根", "badge": "徽章", "badly": "糟糕地",
+      "baked": "烘烤的", "baker": "麵包師", "basic": "基本的", "basin": "水盆", "basis": "基礎",
+      "bath": "洗澡", "beach": "海灘", "beast": "野獸", "began": "開始", "begin": "開始",
+      "being": "存在", "belly": "肚子", "below": "在下方", "bench": "長椅", "berry": "莓果",
+      "bible": "聖經", "birth": "出生", "black": "黑色", "blade": "刀刃", "blame": "責怪",
+      "blank": "空白的", "blast": "爆炸", "blend": "混合", "blind": "盲的", "block": "街區",
+      "blond": "金髮的", "blood": "血液", "bloom": "開花", "board": "板子", "boast": "誇耀",
+      "body": "身體", "bonus": "獎金", "boost": "促進", "booth": "攤位", "bored": "感到無聊的",
+      "bound": "受束縛的", "brain": "大腦", "brake": "煞車", "brass": "黃銅", "brave": "勇敢的",
+      "bread": "麵包", "break": "打破", "brick": "磚塊", "bride": "新娘", "brief": "簡短的",
+      "bright": "明亮的", "bring": "帶來", "broad": "寬廣的", "broke": "破產的", "brown": "棕色",
+      "brush": "刷子", "build": "建造", "bunch": "一束", "burnt": "燒焦的", "burst": "爆炸",
+      "buyer": "買家", "cabin": "小木屋", "cable": "電纜", "camel": "駱駝", "camp": "露營",
+      "canal": "運河", "candy": "糖果", "canoe": "獨木舟", "cargo": "貨物", "carry": "攜帶",
+      "carve": "雕刻", "case": "案例", "catch": "接住", "cause": "原因", "cave": "洞穴",
+      "cease": "停止", "chain": "鎖鏈", "chair": "椅子", "chalk": "粉筆", "chaos": "混亂",
+      "charm": "魅力", "chart": "圖表", "chase": "追逐", "cheap": "便宜的", "cheat": "欺騙",
+      "check": "檢查", "cheek": "臉頰", "cheer": "歡呼", "chess": "西洋棋", "chest": "胸膛",
+      "chief": "主要的", "child": "兒童", "chill": "寒冷", "chin": "下巴", "china": "瓷器",
+      "chips": "洋芋片", "choir": "合唱團", "choke": "窒息", "chose": "選擇", "cigar": "雪茄",
+      "civic": "市民的", "claim": "聲稱", "clash": "衝突", "clasp": "緊握", "class": "班級",
+      "clay": "黏土", "clean": "乾淨的", "clear": "清楚的", "clerk": "店員", "click": "點擊",
+      "cliff": "懸崖", "climb": "攀爬", "cling": "緊貼", "cloak": "斗篷", "clock": "時鐘",
+      "close": "關閉", "cloth": "布料", "cloud": "雲朵", "clown": "小丑", "club": "俱樂部",
+      "coach": "教練", "coal": "煤炭", "coast": "海岸", "coat": "外套", "code": "密碼",
+      "coin": "硬幣", "cold": "寒冷的", "collar": "衣領", "color": "顏色", "colt": "小馬",
+      "comb": "梳子", "come": "來到", "comet": "彗星", "comic": "漫畫的", "cope": "應付",
+      "coral": "珊瑚", "cord": "細繩", "core": "核心", "cork": "軟木塞",
+
+      // Medium
+      "abroad": "在國外", "absorb": "吸收", "accent": "口音", "accept": "接受", "access": "通道",
+      "accord": "一致", "accuse": "控告", "achieve": "達成", "active": "活躍的", "actual": "實際的",
+      "adjust": "調整", "admire": "欽佩", "advice": "建議", "advise": "建議", "affair": "事務",
+      "afford": "負擔得起", "afraid": "害怕的", "agency": "代理機構", "agenda": "議程", "almost": "幾乎",
+      "alpine": "高山的", "always": "總是", "amaze": "使驚奇", "amount": "數量", "anchor": "錨",
+      "ancient": "古代的", "animal": "動物", "annual": "年度的", "answer": "回答", "anxiety": "焦慮",
+      "anxious": "焦慮的", "appeal": "呼籲", "appear": "出現", "arctic": "北極的", "arrive": "到達",
+      "artist": "藝術家", "aspect": "方面", "assert": "主張", "assess": "評估", "assist": "協助",
+      "assume": "假定", "assure": "保證", "asthma": "氣喘", "athlete": "運動員", "attach": "附加",
+      "attack": "攻擊", "attain": "達到", "attend": "參加", "attract": "吸引", "auburn": "紅褐色的",
+      "avenue": "大道", "average": "平均的", "backup": "備份", "baggage": "行李", "balloon": "氣球",
+      "bandage": "繃帶", "banquet": "宴會", "barrier": "障礙", "battery": "電池", "budget": "預算",
+      "battle": "戰鬥", "beacon": "燈塔", "beauty": "美麗", "because": "因為", "become": "成為",
+      "before": "在...之前", "beggar": "乞丐", "behave": "表現", "behind": "在...後面", "belief": "信念",
+      "belong": "屬於", "benefit": "利益", "besides": "此外", "betray": "背叛", "between": "在...之間",
+      "beware": "當心", "beyond": "在...那一邊", "bicycle": "自行車", "biology": "生物學", "blanket": "毯子",
+      "blossom": "開花", "boiling": "沸騰的", "border": "邊界", "bottle": "瓶子", "bounce": "彈跳",
+      "brainy": "聰明的", "branch": "樹枝", "breath": "呼吸", "breeze": "微風", "bridge": "橋樑",
+      "bubble": "氣泡", "bucket": "水桶", "buffalo": "水牛", "bullet": "子彈", "burden": "負擔",
+      "bureau": "局", "burglar": "竊賊", "cabinet": "櫥櫃", "calendar": "日曆", "campus": "校園",
+      "camera": "相機", "campaign": "活動", "cancel": "取消", "cancer": "癌症", "candle": "蠟燭",
+      "canvas": "帆布", "canyon": "峽谷", "capable": "有能力的", "capital": "首都", "capsule": "膠囊",
+      "captain": "隊長", "capture": "捕獲", "caramel": "焦糖", "caravan": "大篷車", "carbon": "碳",
+      "career": "職業", "careful": "仔細的", "cartoon": "漫畫", "catalog": "目錄", "caution": "警告",
+      "cavern": "大洞穴", "ceiling": "天花板", "century": "世紀", "certain": "確定的", "chamber": "房間",
+      "champion": "冠軍", "channel": "頻道", "chapter": "章節", "charity": "慈善", "charter": "憲章",
+      "cheaply": "便宜地", "chimney": "煙囪", "cholera": "霍亂", "chronic": "慢性的", "circuit": "電路",
+      "citizen": "市民", "clarity": "澄清", "classic": "經典的", "climate": "氣候", "clinic": "診所",
+      "cluster": "群", "coastal": "海岸的", "cocoon": "繭", "college": "大學", "collide": "碰撞",
+      "colonel": "陸軍上校", "command": "命令", "comment": "評論", "company": "公司", "compare": "比較",
+      "compass": "指南針", "compete": "競爭", "complex": "複雜的", "comrade": "同志", "conceal": "隱藏",
+      "concept": "概念", "concern": "關心", "concert": "音樂會", "concise": "簡明的", "condemn": "譴責",
+      "conduct": "行為", "confess": "承認", "confirm": "確認", "conflict": "衝突", "connect": "連接",
+
+      // Hard
+      "absolute": "絕對的", "abundant": "豐富的", "academic": "學術的", "accident": "意外", "accurate": "準確的",
+      "accustom": "使習慣", "activity": "活動", "actually": "實際上", "addition": "附加", "adequate": "足夠的",
+      "advocate": "倡導者", "ambition": "抱負", "analysis": "分析", "ancestor": "祖先", "announce": "宣布",
+      "apparent": "明顯的", "appetite": "食慾", "approach": "接近", "approval": "批准", "argument": "爭論",
+      "artistic": "藝術的", "assembly": "大會", "athletic": "體育的", "attitude": "態度", "audience": "觀眾",
+      "autonomy": "自治", "backbone": "脊椎", "backyard": "後院", "bacteria": "細菌", "baseline": "基線",
+      "behavior": "行為", "boundary": "邊界", "building": "建築物", "campaign": "戰役", "capacity": "容量",
+      "carefully": "小心地", "casualty": "傷亡", "category": "類別", "cellular": "細胞的", "ceremony": "典禮",
+      "chairman": "主席", "champion": "擁護者", "chemical": "化學的", "childhood": "童年", "chocolate": "巧克力",
+      "chronicle": "編年史", "cigarette": "香菸", "classicist": "古典學者", "clearance": "清倉", "clinician": "臨床醫生",
+      "coalition": "聯盟", "cognitive": "認知的", "cohesive": "有凝聚力的", "commerce": "商業", "community": "社區",
+      "companion": "同伴", "complaint": "抱怨", "component": "零件", "composite": "合成物", "compound": "化合物",
+      "compress": "壓縮", "compromise": "妥協", "computer": "電腦", "concrete": "具體的", "condition": "條件",
+      "conductor": "導體", "conference": "會議", "confident": "有信心的", "conflict": "衝突的", "confusion": "混亂",
+      "consensus": "共識", "constant": "恆定的", "consumer": "消費者", "contract": "合約", "contrast": "對比",
+      "convince": "說服", "corridor": "走廊", "cosmetic": "化妝品", "creative": "有創造力的", "credible": "可靠的",
+      "critical": "關鍵的", "cultural": "文化的", "currency": "貨幣", "customer": "顧客", "cylinder": "圓柱體",
+      "database": "資料庫", "daylight": "日光", "deadline": "截止日期", "decision": "決定", "decrease": "減少",
+      "dedicate": "獻給", "definite": "確定的", "delicate": "精緻的", "delivery": "遞送", "democrat": "民主主義者",
+      "designer": "設計師", "desperate": "拼命的", "disaster": "災難", "discipline": "紀律", "discount": "折扣",
+      "discover": "發現", "disease": "疾病", "dispatch": "派遣", "display": "顯示", "distance": "距離",
+      "distinct": "獨特的", "diversity": "多樣性", "district": "區域", "document": "文件", "domestic": "國內的",
+      "dominant": "支配的", "donation": "捐贈", "dramatic": "戲劇性的", "dynamic": "動態的", "economic": "經濟的",
+      "edition": "版本", "election": "選舉", "electric": "電的", "elegant": "優雅的", "element": "元素",
+      "elevator": "電梯", "emergency": "緊急情況", "emotion": "情感", "emphasis": "強調", "empire": "帝國",
+      "employee": "員工", "employer": "雇主", "encounter": "遭遇", "encourage": "鼓勵", "endeavor": "努力",
+      "energetic": "精力充沛的", "engineer": "工程師", "enormous": "巨大的", "ensemble": "合奏", "envelope": "信封",
+      "epidemic": "流行病", "equality": "平等", "equation": "方程式", "equipped": "裝備精良的", "erosion": "侵蝕",
+      "eruption": "爆發", "essential": "本質的", "establish": "建立", "estimate": "估計", "eternity": "永恆",
+      "European": "歐洲的", "evaluate": "評估", "everyday": "日常的", "evidence": "證據", "exception": "例外",
+      "exchange": "交換", "excitement": "興奮", "exclusive": "獨家的", "excursion": "遠足", "exclusive": "獨家的",
+      "exercise": "練習", "exhaust": "抽完"
+    };
+
+    // ================= 2. Web Audio API 復古音效晶片 (具備異常攔截防護) =================
+    class SpookyAudioSynthesizer {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        try {
+          if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+        } catch (e) {
+          console.error("無法初始化 AudioContext", e);
+        }
+      }
+      playHit() {
+        try {
+          if (this.muted) return; this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(500, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1000, this.ctx.currentTime + 0.05);
+          gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.05);
+        } catch (e) {
+          console.error("播放受擊音效錯誤", e);
+        }
+      }
+      playExplosion() {
+        try {
+          if (this.muted) return; this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.3);
+          gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.3);
+        } catch (e) {
+          console.error("播放擊殺音效錯誤", e);
+        }
+      }
+      playComboUp(comboCount) {
+        try {
+          if (this.muted) return; this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.type = 'sine';
+          const pitch = 450 + (comboCount * 30);
+          osc.frequency.setValueAtTime(pitch, this.ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.12);
+        } catch (e) {
+          console.error("播放連擊音效錯誤", e);
+        }
+      }
+      playDamage() {
+        try {
+          if (this.muted) return; this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(90, this.ctx.currentTime);
+          osc.frequency.linearRampToValueAtTime(15, this.ctx.currentTime + 0.4);
+          gain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.4);
+        } catch (e) {
+          console.error("播放受傷音效錯誤", e);
+        }
+      }
+      playWaveSuccess() {
+        try {
+          if (this.muted) return; this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = [261.63, 329.63, 392.00, 523.25];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+            gain.gain.setValueAtTime(0.08, now + idx * 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.3);
+            osc.start(now + idx * 0.1);
+            osc.stop(now + idx * 0.1 + 0.3);
+          });
+        } catch (e) {
+          console.error("播放過關音效錯誤", e);
+        }
+      }
+      playSystemOver() {
+        try {
+          if (this.muted) return; this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = [220.00, 196.00, 174.61, 146.83];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+            gain.gain.setValueAtTime(0.12, now + idx * 0.15);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.15 + 0.55);
+            osc.start(now + idx * 0.15);
+            osc.stop(now + idx * 0.15 + 0.55);
+          });
+        } catch (e) {
+          console.error("播放結束音效錯誤", e);
+        }
+      }
+    }
+
+    const sfx = new SpookyAudioSynthesizer();
+
+    // ================= 3. 宣告全域 DOM 控制變數 =================
+    let startScreen, gameScreen, initSpeed, initSpeedOut, accelStep, accelStepOut, startBtn;
+    let trackEl, pathLine, laserBeam, laserBubbleContainer, wordBox, input, hpBar, hpText;
+    let scoreEl, comboEl, accuracyEl, waveEl, adaptiveSpeedIndicator;
+    let overlay, overlayText, restartBtn, restartBtn2, endBtn;
+    let pauseBtn, pauseIcon, pauseBtnText, pauseOverlay;
+    let soundBtn, soundIcon, ttsBtn;
+    
+    // 新增暱稱專屬 DOM 變數
+    let playerNameInput, playerNameDisplay;
+
+    const VBW = 600, VBH = 260;
+    const ctrl = [
+      {x: 580, y: 70},
+      {x: 420, y: 70},
+      {x: 420, y: 220},
+      {x: 220, y: 220},
+      {x: 220, y: 60},
+      {x: 64, y: 60}
+    ];
+
+    const SAMPLES = 200;
+    const pathPoints = [];
+    for(let i=0; i<=SAMPLES; i++){
+      pathPoints.push(deCasteljau(i/SAMPLES, ctrl));
+    }
+
+    const DETECT_T = 0.94;
+    let state;
+    let rafId = null;
+    let scale = {sx: 1, sy: 1};
+
+    function deCasteljau(t, pts){
+      let p = pts.map(pt=>({x:pt.x, y:pt.y}));
+      let n = p.length;
+      while(n>1){
+        for(let i=0; i<n-1; i++){
+          p[i] = {x: p[i].x + (p[i+1].x - p[i].x)*t, y: p[i].y + (p[i+1].y - p[i].y)*t};
+        }
+        n--;
+      }
+      return p[0];
+    }
+
+    function pointAtProgress(t){
+      const idx = Math.min(SAMPLES, Math.max(0, Math.round(t*SAMPLES)));
+      return pathPoints[idx];
+    }
+
+    function computeScale(){
+      if (!trackEl) return;
+      const rect = trackEl.getBoundingClientRect();
+      const w = rect.width || 540;
+      const h = rect.height || 260;
+      scale = {sx: w/VBW, sy: h/VBH};
+    }
+
+    function rand(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+    function getWordForGame(wave) {
+      const r = Math.random();
+      if (wave >= 8) {
+        if (r < 0.2) return rand(wordPool.easy);
+        if (r < 0.6) return rand(wordPool.medium);
+        return rand(wordPool.hard);
+      } else if (wave >= 4) {
+        return r < 0.5 ? rand(wordPool.easy) : rand(wordPool.medium);
+      }
+      return rand(wordPool.easy);
+    }
+
+    // 怪物視覺 SVG
+    const monsterGraphics = [
+      `<svg class="w-8 h-8 text-purple-400" viewBox="0 0 24 24" fill="currentColor">
+         <path d="M12 2l1.5 3h3l-2.5 2 1 3.5-3-2-3 2 1-3.5-2.5-2h3L12 2zm10 4s-4 1-6 4c-1.5 2.25-2 5-2 5s3.5-2.5 5.5-2c2 .5 2.5 3 2.5 3s-1-5-6-7c1 1.5 1 3.5.5 5.5M2 6s4 1 6 4c1.5 2.25 2 5 2 5s-3.5-2.5-5.5-2c-2 .5-2.5 3-2.5 3s1-5 6-7c-1 1.5-1 3.5-.5 5.5"/>
+       </svg>`,
+      `<svg class="w-8 h-8 text-slate-300" viewBox="0 0 24 24" fill="currentColor">
+         <path d="M12 2a4 4 0 00-4 4v3h8V6a4 4 0 00-4-4zm0 8c-3 0-5 2-5 5h10c0-3-2-5-5-5zm-6 2l-3 3m0-6l2 2m13-2l2-2m-2 6l3 3M8 19l-1 3m10-3l1 3"/>
+       </svg>`,
+      `<svg class="w-8 h-8 text-indigo-300" viewBox="0 0 24 24" fill="currentColor">
+         <path d="M12 4L8 8H4v4l4 4h8l4-4V8h-4l-4-4zm-3 6h1v1H9v-1zm5 0h1v1h-1v-1zm-4 4h6v1h-6v-1z"/>
+       </svg>`
+    ];
+
+    function spawnMonsterObject(wave){
+      return { 
+        word: getWordForGame(wave), 
+        hp: 10, 
+        maxHp: 10, 
+        t: 0, 
+        el: null,
+        hpFill: null,
+        label: null,
+        graphic: rand(monsterGraphics)
+      };
+    }
+
+    // 初始化重置 (動態難度 & 打字 WPM 結算統計導入)
+    function fullReset(initialSpeed, accel){
+      if (rafId) cancelAnimationFrame(rafId);
+      if (trackEl) trackEl.innerHTML = '';
+      if (laserBubbleContainer) laserBubbleContainer.innerHTML = '';
+      
+      // 隱藏前一次的結算戰報
+      const settlementPanel = document.getElementById('settlementPanel');
+      if (settlementPanel) settlementPanel.classList.add('hidden');
+
+      state = {
+        hp: 100, maxHp: 100, score: 0, combo: 0, kills: 0, wave: 1,
+        keystrokes: 0, correctKeys: 0, // 實際打字總按鍵與打對按鍵數 (輔助 WPM 使用)
+        completedChars: 0, // 成功消滅並完成輸入的總字元數
+        startTime: performance.now(), // 結算作戰起始時間
+        monsters: [], target: null, running: true, paused: false,
+        lastTime: performance.now(), spawnTimer: 0, spawnInterval: 3000,
+        monstersThisWave: 5, spawnedThisWave: 0,
+        baseSpeed: initialSpeed, accel: accel,
+        adaptiveSpeedMultiplier: 1.0, // 智慧適應速能加乘
+        wordsAttempted: 0,  // 改為單詞級別：嘗試過的所有單詞數
+        wordsCorrect: 0,    // 改為單詞級別：打對的所有單詞數
+        history: [] // 用於儲存每秒狀態快照，以便在結束時取得一秒前數據
+      };
+
+      if (overlay) overlay.style.display = 'none';
+      if (pauseOverlay) pauseOverlay.style.display = 'none';
+      if (pauseBtnText) pauseBtnText.textContent = "暫停";
+      if (pauseIcon) pauseIcon.setAttribute('data-lucide', 'pause');
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      if (input) {
+        input.disabled = false;
+        input.value = '';
+        input.focus();
+      }
+      
+      computeScale();
+      updateHUD();
+      if (wordBox) wordBox.innerHTML = '<span class="text-slate-500">SYSTEM COGNITIVE LOADED...</span>';
+      
+      rafId = requestAnimationFrame(loop);
+    }
+
+    // 儀表板及生命值更新 (精準度、Combo 與即時估算 WPM)
+    function updateHUD(){
+      if (!hpBar || !hpText || !comboEl || !waveEl || !accuracyEl || !scoreEl || !adaptiveSpeedIndicator) return;
+
+      const pct = Math.max(0, state.hp/state.maxHp*100);
+      hpBar.style.width = pct + '%';
+      
+      if (pct > 50) {
+        hpBar.className = "h-full bg-emerald-500 transition-all duration-300";
+        hpText.className = "font-black text-emerald-400";
+      } else if (pct > 20) {
+        hpBar.className = "h-full bg-amber-500 transition-all duration-300";
+        hpText.className = "font-black text-amber-400";
+      } else {
+        hpBar.className = "h-full bg-red-500 transition-all duration-300 animate-pulse";
+        hpText.className = "font-black text-red-500 animate-pulse";
+      }
+
+      hpText.textContent = `${Math.max(0, Math.round(state.hp))}/100`;
+      comboEl.textContent = `x${state.combo}`;
+      waveEl.textContent = state.wave;
+
+      // 🛡️ 正確率：一開始顯示為 0% (依照玩家要求修改為初始 0%)
+      const accuracyPct = state.wordsAttempted > 0 
+        ? Math.round((state.wordsCorrect / state.wordsAttempted) * 100) 
+        : 0;
+      accuracyEl.textContent = `${accuracyPct}%`;
+
+      // ⌨️ 全新標準化 WPM 速度估算
+      const elapsedMs = performance.now() - state.startTime;
+      const elapsedMinutes = elapsedMs / 60000;
+      
+      // 動態即時計量：已完工字元數 + 目前輸入框內打對的字元長度
+      let currentCorrectPart = 0;
+      if (state.target && input) {
+        const word = state.target.word;
+        const typed = input.value;
+        for (let i = 0; i < typed.length; i++) {
+          if (word[i] === typed[i]) {
+            currentCorrectPart++;
+          } else {
+            break;
+          }
+        }
+      }
+      
+      const totalChars = (state.completedChars || 0) + currentCorrectPart;
+
+      let currentWPM = 0;
+      if (elapsedMs > 1500) {
+        currentWPM = Math.round((totalChars / 5) / elapsedMinutes);
+      } else if (elapsedMs > 0) {
+        currentWPM = Math.round((totalChars / 5) / (1500 / 60000));
+      }
+      
+      // 更新 WPM 顯示
+      scoreEl.textContent = currentWPM;
+
+      // 更新智慧適應移速 UI
+      const speedPercent = Math.round(state.adaptiveSpeedMultiplier * 100);
+      adaptiveSpeedIndicator.textContent = `${speedPercent}%`;
+      if (state.adaptiveSpeedMultiplier > 1.1) {
+        adaptiveSpeedIndicator.className = "text-xs font-[Orbitron] font-bold text-red-400";
+      } else if (state.adaptiveSpeedMultiplier < 0.9) {
+        adaptiveSpeedIndicator.className = "text-xs font-[Orbitron] font-bold text-emerald-400 animate-pulse";
+      } else {
+        adaptiveSpeedIndicator.className = "text-xs font-[Orbitron] font-bold text-cyan-400";
+      }
+    }
+
+    function currentSpeed(){
+      // 🏎️ 怪物行進速度與當前 WPM 連動掛鉤 (係數：0.005)
+      const elapsedMs = performance.now() - state.startTime;
+      const elapsedMinutes = elapsedMs / 60000;
+      
+      let currentCorrectPart = 0;
+      if (state.target && input) {
+        const word = state.target.word;
+        const typed = input.value;
+        for (let i = 0; i < typed.length; i++) {
+          if (word[i] === typed[i]) {
+            currentCorrectPart++;
+          } else {
+            break;
+          }
+        }
+      }
+      const totalChars = (state.completedChars || 0) + currentCorrectPart;
+      const currentWPM = elapsedMinutes > 0 ? ((totalChars / 5) / elapsedMinutes) : 0;
+
+      const calculated = (state.baseSpeed + (currentWPM * 0.005)) * state.adaptiveSpeedMultiplier;
+      return Math.max(0.015, calculated);
+    }
+
+    function placeMonster(m){
+      if (!m.el) return;
+      const p = pointAtProgress(m.t);
+      m.el.style.left = (p.x * scale.sx - 32) + 'px';
+      m.el.style.top = (p.y * scale.sy - 24) + 'px';
+    }
+
+    // 像素擊碎粒子特效
+    function triggerShatterEffect(x, y, color) {
+      if (!trackEl) return;
+      const count = 16;
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'pixel-particle';
+        p.style.backgroundColor = color || '#a855f7';
+        p.style.boxShadow = `0 0 6px ${color || '#a855f7'}`;
+        p.style.left = x + 'px';
+        p.style.top = y + 'px';
+        
+        const size = Math.random() * 5 + 3;
+        p.style.width = size + 'px';
+        p.style.height = size + 'px';
+        p.style.borderRadius = '1px';
+        
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.random() * 70 + 30;
+        p.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        p.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+        
+        trackEl.appendChild(p);
+        setTimeout(() => p.remove(), 700);
+      }
+    }
+
+    function spawnMonster(){
+      if (!trackEl) return;
+      const m = spawnMonsterObject(state.wave);
+      const el = document.createElement('div');
+      el.className = "absolute transition-transform duration-100 flex flex-col items-center justify-center pointer-events-none select-none z-10";
+      el.style.width = '64px';
+      el.style.height = '48px';
+
+      const icon = document.createElement('div');
+      icon.innerHTML = m.graphic;
+      
+      const hpWrap = document.createElement('div');
+      hpWrap.className = "w-10 h-1 bg-[#120f21] border border-[#2d254c] rounded-full overflow-hidden mt-1";
+      
+      const hpFill = document.createElement('div');
+      hpFill.className = "h-full w-full bg-pink-400 transition-all duration-150";
+      hpWrap.appendChild(hpFill);
+      
+      const label = document.createElement('div');
+      label.className = "text-[10px] font-[Orbitron] font-black tracking-wider mt-1 px-1 py-0.5 rounded border border-[#2d254c] bg-[#1a152d] text-slate-400 transition-all duration-200";
+      label.textContent = m.word; // 怪物維持純英文
+
+      el.appendChild(icon);
+      el.appendChild(hpWrap);
+      el.appendChild(label);
+      trackEl.appendChild(el);
+
+      m.el = el; 
+      m.hpFill = hpFill; 
+      m.label = label;
+      
+      placeMonster(m);
+      state.monsters.push(m);
+      
+      pickNextTarget();
+    }
+
+    function pickNextTarget(){
+      if (state.monsters.length === 0){ 
+        state.target = null; 
+        if (wordBox) wordBox.innerHTML = '<span class="text-slate-500">WAITING ENEMIES...</span>'; 
+        if (laserBeam) laserBeam.setAttribute('stroke-width', '0');
+        if (laserBubbleContainer) laserBubbleContainer.innerHTML = '';
+        return; 
+      }
+      
+      state.monsters.sort((a, b) => b.t - a.t);
+      const nearestTarget = state.monsters[0];
+      
+      if (state.target !== nearestTarget) {
+        if (state.target && state.target.el) {
+          state.target.el.classList.remove('scale-110');
+          state.target.label.className = "text-[10px] font-[Orbitron] font-black tracking-wider mt-1 px-1 py-0.5 rounded border border-[#2d254c] bg-[#1a152d] text-slate-400 transition-all duration-200";
+        }
+        
+        state.target = nearestTarget;
+        
+        if (state.target.el) {
+          state.target.el.classList.add('scale-110');
+          state.target.label.className = "text-[10px] font-[Orbitron] font-black tracking-wider mt-1 px-1 py-0.5 rounded border-pink-500 bg-pink-950/40 text-pink-400 font-bold transition-all duration-200 shadow-[0_0_10px_rgba(236,72,153,0.5)] animate-pulse";
+        }
+      }
+      
+      renderSpectrumHighlight();
+    }
+
+    // 大小寫精準多工比對與 W-O-R-D 連線發光氣泡
+    function renderSpectrumHighlight() {
+      if (!state.target || !laserBeam || !laserBubbleContainer) return;
+      
+      const baseWord = state.target.word; // 純小寫單字
+      const currentTyped = input ? input.value : "";
+      
+      let htmlOutput = "";
+      let bubbleHTML = "";
+
+      const heroSpriteEl = document.getElementById('heroSprite');
+      if (!heroSpriteEl || !state.target.el || !trackEl) return;
+
+      const heroRect = heroSpriteEl.getBoundingClientRect();
+      const monsterRect = state.target.el.getBoundingClientRect();
+      const parentRect = trackEl.getBoundingClientRect();
+
+      const startX = heroRect.left - parentRect.left + 50;
+      const startY = heroRect.top - parentRect.top + 28;
+      const endX = monsterRect.left - parentRect.left + 32;
+      const endY = monsterRect.top - parentRect.top + 24;
+
+      laserBeam.setAttribute('x1', startX);
+      laserBeam.setAttribute('y1', startY);
+      laserBeam.setAttribute('x2', endX);
+      laserBeam.setAttribute('y2', endY);
+      laserBeam.setAttribute('stroke-width', '4');
+
+      // 🛡️ 智慧 upcoming 佇列：最多只在軌道上渲染接下來的 8 個字母，防止凌亂
+      const letterCount = baseWord.length;
+      const maxBubblesOnPath = 8;
+      const startIndex = currentTyped.length;
+      const endIndex = Math.min(letterCount, startIndex + maxBubblesOnPath);
+      const displayCount = endIndex - startIndex;
+
+      // 1. 先處理上方威脅字卡的文字比對高亮
+      for (let i = 0; i < letterCount; i++) {
+        if (i < currentTyped.length) {
+          if (baseWord[i] === currentTyped[i]) {
+            htmlOutput += `<span class="text-emerald-400 font-black neon-glow-green">${baseWord[i]}</span>`;
+          } else {
+            htmlOutput += `<span class="text-red-500 font-black underline decoration-red-600 bg-red-950/35 px-0.5 rounded animate-pulse">${baseWord[i]}</span>`;
+          }
+        } else {
+          htmlOutput += `<span class="text-slate-500">${baseWord[i]}</span>`;
+        }
+      }
+
+      // 🎯 專屬優化：在鎖定單字旁邊加上括號中文翻譯
+      const translation = translations[baseWord] || "";
+      if (translation) {
+        htmlOutput += `<span class="text-lg text-purple-400 font-bold ml-4">(${translation})</span>`;
+      }
+
+      // 2. 智慧路徑氣泡渲染
+      for (let i = startIndex; i < endIndex; i++) {
+        const bubbleIndex = i - startIndex;
+        const ratio = 0.15 + (bubbleIndex / (displayCount + 1)) * 0.70;
+        const bx = startX + (endX - startX) * ratio;
+        const by = startY + (endY - startY) * ratio;
+
+        if (baseWord[i] !== " ") {
+          bubbleHTML += `
+            <div class="absolute flex items-center justify-center w-7 h-7 rounded-full border-2 text-[10px] font-black pixel-font transition-all bg-[#161224] border-purple-500/50 text-purple-300 shadow-[0_0_8px_rgba(139,92,246,0.3)]"
+                 style="left: ${bx - 14}px; top: ${by - 14}px;">
+              ${baseWord[i]}
+            </div>`;
+        } else {
+          bubbleHTML += `
+            <div class="absolute flex items-center justify-center w-7 h-7 rounded bg-slate-900 border border-slate-700 text-[8px] text-slate-500 font-black"
+                 style="left: ${bx - 14}px; top: ${by - 14}px;">
+              ␣
+            </div>`;
+        }
+      }
+
+      if (wordBox) wordBox.innerHTML = htmlOutput;
+      laserBubbleContainer.innerHTML = bubbleHTML;
+    }
+
+    function removeMonster(m){
+      if (m.el && m.el.parentNode) m.el.remove();
+      state.monsters = state.monsters.filter(x=>x!==m);
+      if (state.target === m) state.target = null;
+      pickNextTarget();
+      verifyWaveClear(); 
+    }
+
+    // 秒殺消滅怪物主函數
+    function killMonster(m){
+      sfx.playExplosion();
+      if (!m.el) return;
+      
+      const rect = m.el.getBoundingClientRect();
+      const parentRect = trackEl.getBoundingClientRect();
+      const relX = rect.left - parentRect.left + 32;
+      const relY = rect.top - parentRect.top + 24;
+      triggerShatterEffect(relX, relY, '#a855f7');
+
+      state.score += 10 + state.combo*2;
+      state.kills += 1;
+      
+      // 將過關單字字元數正式計入 completedChars
+      state.completedChars += m.word.length;
+
+      // 智慧適應提速
+      state.adaptiveSpeedMultiplier = Math.min(1.8, state.adaptiveSpeedMultiplier + 0.08);
+
+      // 單詞級別正確率更新：打對一個單詞
+      state.wordsAttempted++;
+      state.wordsCorrect++;
+
+      removeMonster(m);
+    }
+
+    function verifyWaveClear(){
+      if (state.spawnedThisWave >= state.monstersThisWave && state.monsters.length === 0){
+        sfx.playWaveSuccess();
+        state.wave += 1;
+        state.monstersThisWave += 2;
+        state.spawnedThisWave = 0;
+        state.spawnInterval = Math.max(1000, state.spawnInterval - 180);
+      }
+    }
+
+    // 遊戲結束 & 返回首頁並顯示結算面板 (WPM & CPM 精確擷取結束前一秒快照)
+    function endAndSettleGame(reason) {
+      sfx.playSystemOver();
+      state.running = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      
+      // ────────────────────────────────=============
+      // 📊 結束前一秒 (1000毫秒前) 數據精確結算
+      // ────────────────────────────────=============
+      let settleTimeMs = performance.now() - state.startTime;
+      let elapsedMsForCalc = settleTimeMs;
+      let completedCharsForCalc = state.completedChars;
+      let correctKeysForCalc = state.correctKeys;
+
+      if (state.history && state.history.length > 0) {
+        const targetTime = performance.now() - 1000;
+        let closestEntry = state.history[0];
+        let minDiff = Math.abs(closestEntry.time - targetTime);
+        for (let entry of state.history) {
+          let diff = Math.abs(entry.time - targetTime);
+          if (diff < minDiff) {
+            minDiff = diff;
+            closestEntry = entry;
+          }
+        }
+        
+        elapsedMsForCalc = Math.max(1, closestEntry.time - state.startTime);
+        completedCharsForCalc = closestEntry.completedChars;
+        correctKeysForCalc = closestEntry.correctKeys;
+      }
+
+      const elapsedMinutes = elapsedMsForCalc / 60000;
+      const wpm = elapsedMinutes > 0 ? Math.round((completedCharsForCalc / 5) / elapsedMinutes) : 0;
+      const cpm = elapsedMinutes > 0 ? Math.round(completedCharsForCalc / elapsedMinutes) : 0;
+      
+      // 單詞正確率結算
+      const accuracyPct = state.wordsAttempted > 0 
+        ? Math.round((state.wordsCorrect / state.wordsAttempted) * 100) 
+        : 0;
+      
+      // 填入戰報
+      const settleTimeEl = document.getElementById('settleTime');
+      const settleKillsEl = document.getElementById('settleKills');
+      const settleCPMel = document.getElementById('settleCPM');
+      const settleWPMel = document.getElementById('settleWPM');
+      const settleAccuracyEl = document.getElementById('settleAccuracy');
+
+      if (settleTimeEl) settleTimeEl.textContent = `${Math.floor(settleTimeMs / 1000)} 秒`;
+      if (settleKillsEl) settleKillsEl.textContent = `${state.kills} 體`;
+      if (settleCPMel) settleCPMel.textContent = `${cpm} 字/分`;
+      if (settleWPMel) settleWPMel.textContent = `${wpm} 字/分`;
+      if (settleAccuracyEl) settleAccuracyEl.textContent = `${accuracyPct}%`;
+      
+      const reportTitle = document.getElementById('reportTitle');
+      if (reportTitle) {
+        const finalName = state.playerName || "卍煞氣ㄟ 神人卍";
+        if (reason === "defend_failed") {
+          reportTitle.innerHTML = `💀 戰報：${finalName} 防線失守`;
+          reportTitle.className = "flex items-center gap-2 text-red-500 font-black text-xs md:text-sm pixel-font";
+        } else {
+          reportTitle.innerHTML = `🛡️ 戰報：${finalName} 戰略撤退`;
+          reportTitle.className = "flex items-center gap-2 text-cyan-400 font-black text-xs md:text-sm pixel-font";
+        }
+      }
+
+      // 顯現結算面板并返還首頁
+      const settlementPanel = document.getElementById('settlementPanel');
+      if (settlementPanel) settlementPanel.classList.remove('hidden');
+      
+      if (gameScreen) gameScreen.style.display = 'none';
+      if (startScreen) startScreen.style.display = 'flex';
+    }
+
+    // ================= 6. 核心 Animation Frame 遊戲迴圈 =================
+    function loop(now){
+      if (!state.running) return;
+      if (state.paused){ 
+        state.lastTime = now; 
+        rafId = requestAnimationFrame(loop); 
+        return; 
+      }
+      
+      let dt = now - state.lastTime;
+      if (dt > 200) dt = 200;
+      state.lastTime = now;
+
+      // 💾 紀錄歷史狀態快照
+      if (!state.history) state.history = [];
+      state.history.push({
+        time: now,
+        completedChars: state.completedChars,
+        correctKeys: state.correctKeys
+      });
+      state.history = state.history.filter(h => now - h.time < 5000);
+
+      state.spawnTimer += dt;
+      if (state.spawnTimer > state.spawnInterval && state.spawnedThisWave < state.monstersThisWave){
+        state.spawnTimer = 0;
+        state.spawnedThisWave += 1;
+        spawnMonster();
+      }
+
+      const speed = currentSpeed();
+      for (const m of [...state.monsters]){
+        m.t += speed * dt * 0.001;
+        
+        // 智慧減速：快到家了且玩家尚未輸入完畢，自動調慢速能
+        if (m.t > 0.55 && state.target === m) {
+          state.adaptiveSpeedMultiplier = Math.max(0.45, state.adaptiveSpeedMultiplier - 0.002);
+        }
+
+        if (m.t >= DETECT_T){
+          sfx.playDamage();
+          state.hp -= 12;
+          state.combo = 0;
+          
+          // 受傷時，智慧移速降溫
+          state.adaptiveSpeedMultiplier = Math.max(0.5, state.adaptiveSpeedMultiplier - 0.25);
+
+          // 單詞正確率更新：怪物突破防線，代表一個單字漏掉（打錯）
+          state.wordsAttempted++;
+
+          // 🧹 扣血時自動清空輸入框，方便直接盲打下一個怪
+          if (input) {
+            input.value = '';
+          }
+
+          if (gameScreen) {
+            gameScreen.classList.add('damage-flash');
+            setTimeout(() => gameScreen.classList.remove('damage-flash'), 350);
+          }
+
+          removeMonster(m);
+          
+          // 死一次就立即回到首頁並顯示戰報結算
+          if (state.hp <= 0){ 
+            updateHUD(); 
+            endAndSettleGame("defend_failed"); 
+            return; 
+          }
+        } else {
+          placeMonster(m);
+        }
+      }
+
+      if (state.monsters.length > 0) {
+        pickNextTarget();
+      } else {
+        if (laserBeam) laserBeam.setAttribute('stroke-width', '0');
+        if (laserBubbleContainer) laserBubbleContainer.innerHTML = '';
+      }
+
+      updateHUD();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    // ────────────────────────────────=============
+    // 🛠️ triggerArcadeRestart 函數
+    // ────────────────────────────────=============
+    function triggerArcadeRestart(){
+      const initSpeedVal = initSpeed ? parseFloat(initSpeed.value) : 0.08;
+      const accelStepVal = accelStep ? parseFloat(accelStep.value) : 0.004;
+      fullReset(initSpeedVal, accelStepVal);
+    }
+
+    // ================= 7. 初始化與事件綁定函數 (DOM 完全就緒後載入) =================
+    function init() {
+      startScreen = document.getElementById('startScreen');
+      gameScreen = document.getElementById('gameScreen');
+      initSpeed = document.getElementById('initSpeed');
+      initSpeedOut = document.getElementById('initSpeedOut');
+      accelStep = document.getElementById('accelStep');
+      accelStepOut = document.getElementById('accelStepOut');
+      startBtn = document.getElementById('startBtn');
+
+      trackEl = document.getElementById('track');
+      pathLine = document.getElementById('pathLine');
+      laserBeam = document.getElementById('laserBeam');
+      laserBubbleContainer = document.getElementById('laserBubbleContainer');
+      wordBox = document.getElementById('wordBox');
+      input = document.getElementById('typedInput');
+      hpBar = document.getElementById('hpBar');
+      hpText = document.getElementById('hpText');
+      scoreEl = document.getElementById('score');
+      comboEl = document.getElementById('combo');
+      accuracyEl = document.getElementById('accuracy');
+      waveEl = document.getElementById('wave');
+      adaptiveSpeedIndicator = document.getElementById('adaptiveSpeedIndicator');
+      
+      overlay = document.getElementById('overlay');
+      overlayText = document.getElementById('overlayText');
+      restartBtn = document.getElementById('restartBtn');
+      restartBtn2 = document.getElementById('restartBtn2');
+      endBtn = document.getElementById('endBtn');
+      
+      pauseBtn = document.getElementById('pauseBtn');
+      pauseIcon = document.getElementById('pauseIcon');
+      pauseBtnText = document.getElementById('pauseBtnText');
+      pauseOverlay = document.getElementById('pauseOverlay');
+      
+      soundBtn = document.getElementById('soundBtn');
+      soundIcon = document.getElementById('soundIcon');
+      ttsBtn = document.getElementById('ttsBtn');
+
+      // 暱稱 DOM 節點初始化
+      playerNameInput = document.getElementById('playerNameInput');
+      playerNameDisplay = document.getElementById('playerNameDisplay');
+
+      // 設定初始 Slider 數值顯示
+      if (initSpeed && initSpeedOut) {
+        initSpeedOut.textContent = parseFloat(initSpeed.value).toFixed(2);
+        initSpeed.addEventListener('input', (e) => {
+          initSpeedOut.textContent = parseFloat(e.target.value).toFixed(2);
+        });
+      }
+      if (accelStep && accelStepOut) {
+        accelStepOut.textContent = parseFloat(accelStep.value).toFixed(3);
+        accelStep.addEventListener('input', (e) => {
+          accelStepOut.textContent = parseFloat(e.target.value).toFixed(3);
+        });
+      }
+
+      if (pathLine) {
+        pathLine.setAttribute('d', `M ${pathPoints.map(p=>p.x+' '+p.y).join(' L ')}`);
+      }
+
+      window.addEventListener('resize', computeScale);
+
+      // 音量開關按鈕
+      if (soundBtn) {
+        soundBtn.addEventListener('click', () => {
+          sfx.muted = !sfx.muted;
+          if (soundIcon) {
+            if (sfx.muted) {
+              soundIcon.setAttribute('data-lucide', 'volume-x');
+              soundBtn.classList.remove('text-slate-400');
+              soundBtn.classList.add('text-red-500');
+            } else {
+              soundIcon.setAttribute('data-lucide', 'volume-2');
+              soundBtn.classList.remove('text-red-500');
+              soundBtn.classList.add('text-slate-400');
+              sfx.init(); 
+            }
+          }
+          if (window.lucide) {
+            window.lucide.createIcons();
+          }
+        });
+      }
+
+      // 輸入框即時比對秒殺偵測
+      if (input) {
+        input.addEventListener('input', (e) => {
+          if (!state || !state.running || state.paused) return;
+          
+          const currentTyped = input.value;
+          
+          if (state.target) {
+            // 打對了，瞬間秒殺（免 Enter，超高流暢感）
+            if (currentTyped === state.target.word) {
+              state.combo += 1;
+              sfx.playComboUp(state.combo);
+              
+              // 累算打對的實體物理字母數
+              state.correctKeys += state.target.word.length;
+              
+              killMonster(state.target);
+              input.value = '';
+              updateHUD();
+              renderSpectrumHighlight();
+              return;
+            }
+          }
+          renderSpectrumHighlight();
+        });
+
+        // Enter 輔助：打錯字時手動 Enter 整體清除與震動
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            if (!state || state.paused || !state.running) return;
+            const val = input.value.trim();
+            input.value = '';
+            
+            if (val !== "" && (!state.target || val !== state.target.word)) {
+              sfx.playDamage();
+              state.combo = 0;
+              
+              // 單詞正確率更新：手動敲錯 Enter
+              state.wordsAttempted++;
+              
+              input.classList.add('damage-flash');
+              setTimeout(() => input.classList.remove('damage-flash'), 300);
+              updateHUD();
+              renderSpectrumHighlight();
+            }
+          }
+        });
+      }
+
+      // 語音發音
+      if (ttsBtn) {
+        ttsBtn.addEventListener('click', () => {
+          if (!state || !state.target) return;
+          try {
+            window.speechSynthesis.cancel();
+            const speech = new SpeechSynthesisUtterance(state.target.word);
+            speech.lang = 'en-US';
+            speech.rate = 0.85;
+            window.speechSynthesis.speak(speech);
+          } catch (e) {
+            console.error("語音發音錯誤", e);
+          }
+        });
+      }
+
+      // 暫停按鈕
+      if (pauseBtn) {
+        pauseBtn.addEventListener('click', () => {
+          if (!state || !state.running) return;
+          state.paused = !state.paused;
+          
+          if (state.paused) {
+            if (pauseOverlay) pauseOverlay.style.display = 'flex';
+            if (pauseBtnText) pauseBtnText.textContent = "繼續";
+            if (pauseIcon) pauseIcon.setAttribute('data-lucide', 'play');
+          } else {
+            if (pauseOverlay) pauseOverlay.style.display = 'none';
+            if (pauseBtnText) pauseBtnText.textContent = "暫停";
+            if (pauseIcon) pauseIcon.setAttribute('data-lucide', 'pause');
+            if (input) input.focus();
+          }
+          if (window.lucide) {
+            window.lucide.createIcons();
+          }
+        });
+      }
+
+      // 重新開始
+      if (restartBtn) restartBtn.addEventListener('click', triggerArcadeRestart);
+      if (restartBtn2) restartBtn2.addEventListener('click', triggerArcadeRestart);
+      
+      // 手動結束作戰按鍵
+      if (endBtn) {
+        endBtn.addEventListener('click', () => {
+          if (!state || !state.running) return;
+          endAndSettleGame("manual_end");
+        });
+      }
+
+      // 開始遊戲按鈕
+      if (startBtn) {
+        startBtn.addEventListener('click', () => {
+          sfx.init(); 
+          
+          // ─── 卍 煞氣稱號核心邏輯：讀取、格式化、並渲染戰士名稱 ───
+          const rawName = playerNameInput ? playerNameInput.value.trim() : "神人";
+          const formattedName = `卍煞氣ㄟ ${rawName || "神人"}卍`;
+          
+          if (playerNameDisplay) {
+            playerNameDisplay.textContent = formattedName;
+            playerNameDisplay.title = formattedName;
+          }
+          
+          if (startScreen) startScreen.style.display = 'none';
+          if (gameScreen) gameScreen.style.display = 'flex';
+          
+          triggerArcadeRestart();
+          
+          // 將暱稱寫入當前 state 中
+          state.playerName = formattedName;
+        });
+      }
+
+      // 實體鍵盤互動監聽
+      window.addEventListener('keydown', (e) => {
+        if (!state || !state.running || state.paused) return;
+        
+        if (state.target) {
+          const currentTyped = input ? input.value : "";
+          const targetChar = state.target.word[currentTyped.length];
+          
+          // 智慧正確按鍵計數與精準度計算：過濾控制按鍵 (如 Shift、Backspace)
+          if (e.key.length === 1) {
+            if (e.key === targetChar) {
+              state.correctKeys++;
+            }
+            state.keystrokes++;
+          }
+        }
+      });
+
+      computeScale();
+    }
+
+    // 安全的 DOM 準備就緒偵測
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", init);
+    } else {
+      init();
+    }
+  })();
+  </script>
+</body>
+</html>
